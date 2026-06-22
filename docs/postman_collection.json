@@ -1,0 +1,199 @@
+{
+  "info": {
+    "name": "SmartyWallet API",
+    "_postman_id": "a1b2c3d4-0000-4000-8000-smartywallet01",
+    "description": "Multi-store closed-loop wallet. Run top-to-bottom: register/login captures the token; admin flow creates a group/store/rules; customer flow recharges and spends. Set {{baseUrl}} (default http://localhost:8000). For admin requests, log in as admin@smartywallet.app / admin123 (seeded) and run 'Admin Login'.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8000" },
+    { "key": "token", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "groupId", "value": "" },
+    { "key": "storeId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register (customer)",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "exec": [
+                "const j = pm.response.json();",
+                "if (j.access_token) pm.collectionVariables.set('token', j.access_token);",
+                "pm.test('registered', () => pm.expect(pm.response.code).to.be.oneOf([201,409]));"
+              ] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"demo@smartywallet.app\",\n  \"password\": \"demo123\",\n  \"full_name\": \"Demo Customer\"\n}" },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Login (customer)",
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "const j = pm.response.json();",
+              "pm.collectionVariables.set('token', j.access_token);",
+              "pm.test('ok', () => pm.response.to.have.status(200));"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"demo@smartywallet.app\",\n  \"password\": \"demo123\"\n}" },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Admin Login",
+          "event": [
+            { "listen": "test", "script": { "exec": [
+              "const j = pm.response.json();",
+              "pm.collectionVariables.set('adminToken', j.access_token);",
+              "pm.test('ok', () => pm.response.to.have.status(200));"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"admin@smartywallet.app\",\n  \"password\": \"admin123\"\n}" },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Create merchant group",
+          "event": [ { "listen": "test", "script": { "exec": [
+            "const j = pm.response.json();",
+            "if (j.id) pm.collectionVariables.set('groupId', j.id);"
+          ] } } ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Postman Brand\",\n  \"slug\": \"postman-brand\"\n}" },
+            "url": "{{baseUrl}}/admin/merchant-groups"
+          }
+        },
+        {
+          "name": "Create store",
+          "event": [ { "listen": "test", "script": { "exec": [
+            "const j = pm.response.json();",
+            "if (j.id) pm.collectionVariables.set('storeId', j.id);"
+          ] } } ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"merchant_group_id\": \"{{groupId}}\",\n  \"name\": \"Postman Store\",\n  \"code\": \"PS1\"\n}" },
+            "url": "{{baseUrl}}/admin/stores"
+          }
+        },
+        {
+          "name": "Create recharge bonus rule (5% >= 100)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"merchant_group_id\": \"{{groupId}}\",\n  \"rule_type\": \"recharge_bonus\",\n  \"name\": \"5% >= 100\",\n  \"min_amount\": \"100\",\n  \"percent\": \"0.05\",\n  \"priority\": 10\n}" },
+            "url": "{{baseUrl}}/admin/discount-rules"
+          }
+        },
+        {
+          "name": "Create spend discount rule (store 5%)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"merchant_group_id\": \"{{groupId}}\",\n  \"store_id\": \"{{storeId}}\",\n  \"rule_type\": \"spend_discount\",\n  \"name\": \"Store 5% off\",\n  \"min_amount\": \"0\",\n  \"percent\": \"0.05\"\n}" },
+            "url": "{{baseUrl}}/admin/discount-rules"
+          }
+        },
+        {
+          "name": "List wallets",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/admin/wallets?merchant_group_id={{groupId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wallet",
+      "item": [
+        {
+          "name": "Recharge (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"merchant_group_id\": \"{{groupId}}\",\n  \"amount_paid\": \"200\"\n}" },
+            "url": "{{baseUrl}}/wallet/recharge"
+          }
+        },
+        {
+          "name": "Spend at store",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"store_id\": \"{{storeId}}\",\n  \"items\": [ { \"name\": \"Coffee\", \"quantity\": 2, \"unit_price\": \"50\" } ]\n}" },
+            "url": "{{baseUrl}}/wallet/spend"
+          }
+        },
+        {
+          "name": "List wallets",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/wallet"
+          }
+        },
+        {
+          "name": "Transactions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/wallet/transactions?merchant_group_id={{groupId}}&limit=50&offset=0"
+          }
+        }
+      ]
+    }
+  ]
+}
